@@ -1,317 +1,123 @@
-# Docker Ubuntu Manager
+# uvm
 
-[![Docker](https://img.shields.io/badge/Docker-Ready-blue)](https://www.docker.com/)
-[![Ubuntu](https://img.shields.io/badge/Ubuntu-22.04-orange)](https://ubuntu.com/)
-[![OpenVPN](https://img.shields.io/badge/OpenVPN-Integrated-green)](https://openvpn.net/)
-[![License: MIT](https://img.shields.io/badge/License-MIT-yellow.svg)](LICENSE)
-[![Status](https://img.shields.io/badge/Project-WIP-red)](#)
-
-Fast setup for an Ubuntu server with Docker, including SSH access, persistent data, OpenVPN configuration, and optional GUI mode.
-
----
-
-## Demo
-
-<div align="center">
-
-### 🔑 noVNC Login
-
-<img src="docs/publics/login.png" alt="noVNC Login" width="70%"/>
-
----
-
-### 🖥️ XFCE Desktop
-
-<img src="docs/publics/xfce-desktop.png" alt="XFCE Desktop" width="70%"/>
-
----
-
-### 🌐 Chrome Browser
-
-<img src="docs/publics/chrome-browser.png" alt="Chrome Browser" width="70%"/>
-
----
-
-### 💻 XFCE Terminal
-
-<img src="docs/publics/xcfe-terminal.png" alt="XFCE Terminal" width="70%"/>
-
----
-
-### 🔒 SSH Access
-
-<img src="docs/publics/ssh-access.png" alt="SSH Access" width="70%"/>
-
-</div>
-
----
-
-## Quick Start (TL;DR)
-
-Copy-paste these 3 lines to bring up the lab instantly:
-
-```bash
-git clone https://github.com/william1nguyen/uvm.git
-cd uvm
-make start --gui
-```
-
-Now open http://localhost:6080/vnc.html and you’re in 🚀
-
-## Table of Contents
-
-1. [Features](#features)
-2. [Prerequisites](#prerequisites)
-3. [Docker Compose Workflow](#docker-compose-workflow)
-4. [Make Help](#make-help)
-5. [SSH Access](#ssh-access)
-6. [GUI Mode (--gui)](#gui-mode---gui)
-7. [OpenVPN Management](#openvpn-management)
-8. [Apply VPN Config to a Container](#apply-vpn-config-to-a-container)
-9. [Verifying VPN Connection](#verifying-vpn-connection)
-10. [Apply Push Routes on OpenVPN Server](#apply-push-routes-on-openvpn-server)
-11. [Notes](#notes)
-12. [TODO](#todo)
-
----
+Disposable Ubuntu lab containers for testing SSH access, OpenVPN routing, and
+a remote desktop. One `make` command brings up an Ubuntu server, an Ubuntu
+server behind an OpenVPN gateway, or an XFCE desktop with Chrome you can open
+in the browser.
 
 ## Features
 
-- Quick setup of Ubuntu server containers
-- Persistent data storage
-- Integrated OpenVPN server with client management
-- Private and external network configuration for lab isolation
-- **Optional GUI desktop with Chrome browser via VNC/noVNC**
+- **Three modes**: a plain Ubuntu server, a VPN lab, or a GUI desktop.
+- **VPN lab**: an OpenVPN server between a private and an external network,
+  with `make` targets to apply a client profile, push a route, and verify it.
+- **GUI desktop**: XFCE and Chrome over VNC or noVNC.
+- **Local only**: published ports bind to `127.0.0.1`.
+- **Bounded**: each container is limited to 4 GB of memory and 2 CPUs.
 
----
+## Demo
 
-## Prerequisites
+<table>
+  <tr>
+    <td align="center"><img src="docs/publics/login.png" alt="noVNC login"><br><sub>noVNC login</sub></td>
+    <td align="center"><img src="docs/publics/xfce-desktop.png" alt="XFCE desktop"><br><sub>XFCE desktop</sub></td>
+  </tr>
+  <tr>
+    <td align="center"><img src="docs/publics/chrome-browser.png" alt="Chrome browser"><br><sub>Chrome</sub></td>
+    <td align="center"><img src="docs/publics/ssh-access.png" alt="SSH access"><br><sub>SSH access</sub></td>
+  </tr>
+</table>
 
-Ensure your Docker environment is ready:
+## Getting Started
 
-- Docker and Docker Compose installed
-- Basic understanding of container networking
+### Prerequisites
 
-> ⚠️ **Note:** Orbstack does not support isolated networks, which is not suitable for this lab setup.
-> It is recommended to use standard Docker: [Orbstack issue #1944](https://github.com/orbstack/orbstack/issues/1944)
+- Docker with Docker Compose v2 (`docker compose`).
+- Standard Docker rather than Orbstack, which does not support the isolated
+  networks the VPN lab needs ([orbstack#1944](https://github.com/orbstack/orbstack/issues/1944)).
 
----
-
-## Docker Compose Workflow
-
-The Makefile provides the following targets:
-
-### Start Lab
-
-```bash
-# Normal mode
-make start
-
-# VPN mode (vpn)
-make start mode=vpn
-
-# GUI mode (--gui)
-make start --gui
-```
-
-This will start all containers defined in:
-
-- Normal: `deployments/ubuntu/server/docker-compose.yml`
-- VPN: `deployments/vpn/docker-compose.yml`
-- GUI: `deployments/ubuntu/gui/docker-compose.yml`
-
----
-
-## Make Help
-
-You can list all available commands with:
+### Quick Start
 
 ```bash
-make help
+git clone https://github.com/nolannguyen1212/uvm.git
+cd uvm
+make start gui=1
 ```
 
-Lazy Ubuntu - Available commands
+Then open <http://localhost:6080/vnc.html>.
 
-```bash
-apply-push-routes     Apply push routes to OpenVPN server
-apply-vpn-config      Apply VPN config to a container (SERVER=<name>)
-listconfigs           List OpenVPN profiles on server
-reset                 Reset lab (remove containers, networks, volumes, images)
-start                 Start lab (normal / vpn / gui)
-stop                  Stop current lab
-verify-vpn-config     Verify VPN interface & routes inside container (SERVER=<name>)
-```
+## Usage
 
-### Reset Lab
+| Command | Description |
+| --- | --- |
+| `make start` | Start an Ubuntu server with SSH |
+| `make start mode=vpn` | Start the VPN lab |
+| `make start gui=1` | Start a server with an XFCE desktop and Chrome |
+| `make stop` | Stop the current lab |
+| `make reset` | Remove this project's containers, networks, volumes, and images |
+| `make listconfigs` | List OpenVPN profiles on the server |
+| `make apply-vpn-config SERVER=<name>` | Apply a VPN profile to a container |
+| `make apply-push-routes` | Add a push route to the OpenVPN server |
+| `make verify-vpn-config SERVER=<name>` | Check the VPN interface and routes in a container |
 
-```bash
-make reset
-```
+Run `make help` for the same list. Compose files live in
+`deployments/ubuntu/server`, `deployments/ubuntu/gui`, and `deployments/vpn`.
 
-This cleans up:
-
-- Networks
-- Containers
-- Volumes
-- Images
-
----
-
-### List OpenVPN Profiles
-
-```bash
-make listconfigs
-```
-
-Equivalent to:
-
-```bash
-docker exec openvpn ./listconfigs.sh
-```
-
----
-
-## SSH Access
-
-After starting the lab, you can connect to any `ssh-ubuntu` container via SSH:
+### SSH
 
 ```bash
 ssh root@localhost -p 2222
 ```
 
-- **Username:** `root`
-- **Password:** `rootpassword`
+### GUI
 
-> 🔑 Ports may vary if you run multiple containers. Check the `docker-compose` mapping or logs.
+`make start gui=1` runs XFCE4 with SSH and a VNC server. Connect through any
+of these:
 
----
+- **Browser (noVNC)**: <http://localhost:6080/vnc.html>
+- **VNC client**: `localhost:5901`
+- **SSH**: `ssh root@localhost -p 2222`
 
-## GUI Mode (--gui)
+In the desktop, double-click **Google Chrome (Optimized)** or run
+`/root/start-chrome.sh`.
 
-To start an Ubuntu server with a lightweight desktop (XFCE) and Google Chrome:
+### VPN lab
 
-```bash
-make start --gui
-```
-
-This will:
-
-- Run an Ubuntu server with SSH + GUI (XFCE4)
-- Start VNC server on `:1` (default port `5901`)
-- Expose noVNC at [http://localhost:6080/vnc.html](http://localhost:6080/vnc.html)
-
-### Access Methods
-
-- **SSH:** `ssh root@localhost -p 2222`
-- **VNC Client:** Connect to `localhost:5901`
-- **Web Browser (noVNC):** [http://localhost:6080/vnc.html](http://localhost:6080/vnc.html)
-
-### Launching Chrome
-
-Inside the VNC session:
-
-- Double-click **Google Chrome (Optimized)** icon on desktop, OR
-- Run:
+`make start mode=vpn` starts `openvpn` on both networks, `private-ubuntu` on
+the private network, and `external-ubuntu` on the external network with
+`NET_ADMIN` and `/dev/net/tun`. A typical run connects `external-ubuntu`
+to the private network:
 
 ```bash
-/root/start-chrome.sh
-```
-
----
-
-## OpenVPN Management
-
-### Apply VPN Config to a Container
-
-```bash
-make apply-vpn-config SERVER=<container_name>
-```
-
-Steps performed:
-
-1. Fetch `PROFILE_ID` from OpenVPN server:
-
-```bash
-docker exec openvpn ./listconfigs.sh
-```
-
-2. Copy client configuration to host and target container:
-
-```bash
-docker cp openvpn:/opt/Dockovpn_data/clients/${PROFILE_ID}/client.ovpn ./data/client.ovpn
-docker cp ./data/client.ovpn <container_name>:/client.ovpn
-```
-
-3. Install OpenVPN and run client in container:
-
-```bash
-docker exec -d <container_name> bash -c "apt-get update && apt-get install -y openvpn && openvpn --config /client.ovpn --daemon"
-```
-
-> **Note:** Ensure `./data` directory exists on host.
-
----
-
-### Apply Push Routes on OpenVPN Server
-
-```bash
+make start mode=vpn
 make apply-push-routes
+make apply-vpn-config SERVER=external-ubuntu
+make verify-vpn-config SERVER=external-ubuntu
 ```
 
-This will:
+- `apply-push-routes` appends `push "route <subnet> 255.255.0.0"` to the
+  server configuration if it is not there yet. The subnet is
+  `PRIVATE_NETWORK_SUBNET`, which defaults to `172.20.0.0`.
+- `apply-vpn-config` copies the client profile to `./data/client.ovpn` and
+  into the container, installs OpenVPN there, and starts the client as a
+  daemon.
+- `verify-vpn-config` prints `ip addr show tun0` and `ip route show` from
+  inside the container.
 
-1. Copy `push-routes.conf` from host into OpenVPN server:
+### Configuration
 
-```bash
-docker cp ./config/push-routes.conf openvpn:/opt/Dockovpn/config/push-routes.conf
-```
+Override these environment variables before `make start`:
 
-2. Append routes to server configuration:
+| Variable | Default |
+| --- | --- |
+| `SSH_NETWORK_SUBNET` | `172.20.0.0` (`/16`, normal and GUI modes) |
+| `PRIVATE_NETWORK_SUBNET` | `172.20.0.0` (`/16`, VPN mode) |
+| `EXTERNAL_NETWORK_SUBNET` | `194.147.100.0` (`/24`, VPN mode) |
+| `PRIVATE_OPENVPN_IP` / `PUBLIC_OPENVPN_IP` | `172.20.0.112` / `194.147.100.112` |
+| `PRIVATE_UBUNTU_IP` / `EXTERNAL_UBUNTU_IP` | `172.20.0.100` / `194.147.100.100` |
 
-```bash
-docker exec -d openvpn bash -c "cat /opt/Dockovpn/config/push-routes.conf >> /opt/Dockovpn/config/server.conf"
-```
+## Security
 
----
-
-## Verifying VPN Connection
-
-```bash
-make verify-vpn-config SERVER=<container_name>
-```
-
-This checks:
-
-- VPN interface creation:
-
-```bash
-ip addr show tun0
-```
-
-- Routing table:
-
-```bash
-ip route show
-```
-
-Output is formatted for readability.
-
----
-
-## Notes
-
-- `DATA_DIR` is `./data` and used for storing client configuration files.
-- `CONFIG_DIR` is `./config` and contains `push-routes.conf`.
-- `VPN_SERVER` is default `openvpn`; adjust if container name differs.
-- Ensure proper network isolation when testing VPN routes.
-- Always verify network interfaces and firewall rules after configuration.
-
----
-
-## TODO
-
-- [ ] Assign a dedicated private IP for each `ssh-ubuntu` server instead of port mapping.
-- [ ] Add option to load a GUI interface for Ubuntu servers (e.g., lightweight desktop environment).
-- [ ] Isolate resources (CPU, memory, disk) for each Ubuntu server container to prevent interference.
-- [ ] Consider automating VPN configuration application after container creation.
-- [ ] Implement monitoring/logging for each Ubuntu server container.
+uvm is a local lab, not a hardened environment. The images ship with fixed
+passwords (`root` / `rootpassword`, `ubuntu` / `mysecretpassword`) and allow
+root SSH login with a password. Published ports bind to `127.0.0.1`; keep it
+that way, and do not expose the containers to an untrusted network.
