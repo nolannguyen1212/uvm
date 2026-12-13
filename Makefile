@@ -1,7 +1,7 @@
 # ====================================================
 # Variables
 # ====================================================
-APP_NAME := lazy-ubuntu
+APP_NAME := uvm
 mode ?= normal
 gui ?= 0
 
@@ -12,6 +12,12 @@ else ifeq ($(mode),vpn)
 else
   DOCKER_COMPOSE := deployments/ubuntu/server/docker-compose.yml
 endif
+
+COMPOSE ?= docker compose
+ALL_COMPOSE_FILES := deployments/ubuntu/server/docker-compose.yml deployments/ubuntu/gui/docker-compose.yml deployments/vpn/docker-compose.yml
+
+# Must match PRIVATE_NETWORK_SUBNET in deployments/vpn/docker-compose.yml
+PRIVATE_NETWORK_SUBNET ?= 172.20.0.0
 
 DATA_DIR := ./data
 CONFIG_DIR := ./config
@@ -33,7 +39,7 @@ CROSS  := ❌
 # ====================================================
 define run
 	@echo "$(YELLOW)▶ $(1)$(RESET)"
-	@$(2) && echo "$(GREEN)$(CHECK) $(1) completed.$(RESET)" || echo "$(RED)$(CROSS) $(1) failed.$(RESET)"
+	@$(2) && echo "$(GREEN)$(CHECK) $(1) completed.$(RESET)" || { echo "$(RED)$(CROSS) $(1) failed.$(RESET)"; exit 1; }
 endef
 
 # ====================================================
@@ -42,23 +48,17 @@ endef
 .PHONY: start stop reset listconfigs
 
 start: ## Start lab (normal / vpn / gui)
-	$(call run,"Starting lab",docker-compose -f $(DOCKER_COMPOSE) -p $(APP_NAME) --compatibility up -d)
+	$(call run,"Starting lab",$(COMPOSE) -f $(DOCKER_COMPOSE) -p $(APP_NAME) --compatibility up -d --build)
 
 stop: ## Stop current lab
-	$(call run,"Stopping lab",docker-compose -f $(DOCKER_COMPOSE) -p $(APP_NAME) down)
+	$(call run,"Stopping lab",$(COMPOSE) -f $(DOCKER_COMPOSE) -p $(APP_NAME) down --remove-orphans)
 
-reset: ## Reset lab (remove containers, networks, volumes, images)
-	$(call run,"Stopping all containers",bash -c '\
-		CONTAINERS=$$(docker ps -a -q); \
-		if [ -n "$$CONTAINERS" ]; then \
-			docker stop $$CONTAINERS; \
-		else \
-			echo "No containers to stop."; \
-		fi')
-	$(call run,"Pruning networks",docker network prune -f)
-	$(call run,"Pruning containers",docker container prune -f)
-	$(call run,"Pruning volumes",docker volume prune -a -f)
-	$(call run,"Pruning images",docker image prune -a -f)
+reset: ## Remove this project's containers, networks, volumes, and images
+	@for f in $(ALL_COMPOSE_FILES); do \
+		echo "$(YELLOW)▶ Removing $$f$(RESET)"; \
+		$(COMPOSE) -f $$f -p $(APP_NAME) down --volumes --rmi local --remove-orphans || exit 1; \
+	done
+	@echo "$(GREEN)$(CHECK) Reset completed.$(RESET)"
 
 listconfigs: ## List OpenVPN profiles on server
 	$(call run,"Listing VPN configs",docker exec $(VPN_SERVER) ./listconfigs.sh)
@@ -86,12 +86,9 @@ endif
 	')
 
 apply-push-routes: ## Apply push routes to OpenVPN server
-	$(call run,"Applying push routes",bash -c '\
-		echo "Using VPN server: $(VPN_SERVER)"; \
-		subnet=$${PRIVATE_NETWORK_SUBNET}; \
-		mask="255.255.0.0"; \
-		docker exec $(VPN_SERVER) bash -c "echo \'push \"route $$subnet $$mask\";\' >> /opt/Dockovpn/config/server.conf" \
-	')
+	$(call run,"Applying push routes",docker exec $(VPN_SERVER) bash -c '\
+		line="push \"route $(PRIVATE_NETWORK_SUBNET) 255.255.0.0\""; \
+		grep -qxF "$$line" /opt/Dockovpn/config/server.conf || echo "$$line" >> /opt/Dockovpn/config/server.conf')
 
 verify-vpn-config: ## Verify VPN interface & routes inside container (SERVER=<name>)
 ifndef SERVER
@@ -108,7 +105,7 @@ endif
 .PHONY: help
 help: ## Show this help
 	@echo ""
-	@echo "$(BOLD)$(CYAN)Lazy Ubuntu - Available commands$(RESET)"
+	@echo "$(BOLD)$(CYAN)uvm - Available commands$(RESET)"
 	@echo ""
 	@grep -E '^[a-zA-Z_-]+:.*?## .*$$' $(MAKEFILE_LIST) \
 		| sort \
